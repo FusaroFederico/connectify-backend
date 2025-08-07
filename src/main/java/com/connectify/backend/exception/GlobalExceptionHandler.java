@@ -14,6 +14,8 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.ServletWebRequest;
+import org.springframework.web.context.request.WebRequest;
 
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.security.SignatureException;
@@ -23,69 +25,144 @@ public class GlobalExceptionHandler {
 	
 	// Validazione dei DTO
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<Map<String, String>> handleValidationExceptions(MethodArgumentNotValidException ex) {
+    public ResponseEntity<ErrorResponse> handleValidationExceptions(MethodArgumentNotValidException ex, WebRequest request) {
         Map<String, String> errors = new HashMap<>();
         ex.getBindingResult().getFieldErrors().forEach((error) -> {
             String field = error.getField();
             String message = error.getDefaultMessage();
             errors.put(field, message);
         });
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errors);
+        
+        HttpStatus status = HttpStatus.BAD_REQUEST;
+        
+        ErrorResponse errorResponse = new ErrorResponse(
+        		status.value(),
+        		status.getReasonPhrase(),
+        		"Errore di Validazione",
+        		getPath(request),
+        		errors);
+        
+        return ResponseEntity.status(status).body(errorResponse);
     }
 
     // Login errato
-    @ExceptionHandler(BadCredentialsException.class)
-    public ResponseEntity<String> handleBadCredentials(BadCredentialsException ex) {
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Credenziali non valide");
-    }
+    @ExceptionHandler({BadCredentialsException.class, UsernameNotFoundException.class})
+    public ResponseEntity<ErrorResponse> handleBadCredentials(WebRequest request) {
 
-    // Utente non trovato
-    @ExceptionHandler(UsernameNotFoundException.class)
-    public ResponseEntity<String> handleUserNotFound(UsernameNotFoundException ex) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Utente non trovato");
+        HttpStatus status = HttpStatus.UNAUTHORIZED;
+        
+        ErrorResponse errorResponse = new ErrorResponse(
+        		status.value(),
+        		status.getReasonPhrase(),
+        		"Credenziali non valide",
+        		getPath(request)
+        		);
+        
+        return ResponseEntity.status(status).body(errorResponse);
     }
-
+    
     // Accesso negato, ruolo dell'utente non sufficiente per accedere all'endpoint
     @ExceptionHandler({AccessDeniedException.class, AuthorizationDeniedException.class})
-    public ResponseEntity<String> handleAccessDenied(AccessDeniedException ex) {
-        return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Accesso negato");
+    public ResponseEntity<ErrorResponse> handleAccessDenied(WebRequest request) {
+
+        HttpStatus status = HttpStatus.FORBIDDEN;
+        
+        ErrorResponse errorResponse = new ErrorResponse(
+        		status.value(),
+        		status.getReasonPhrase(),
+        		"Accesso negato",
+        		getPath(request)
+        		);
+        
+        return ResponseEntity.status(status).body(errorResponse);
     }
 
-    // Token JWT scaduto
-    @ExceptionHandler(ExpiredJwtException.class)
-    public ResponseEntity<String> handleExpiredJwt(ExpiredJwtException ex) {
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("JWT token scaduto");
-    }
+    // Token JWT scaduto o Firma JWT non valida
+    @ExceptionHandler({ExpiredJwtException.class, SignatureException.class})
+    public ResponseEntity<ErrorResponse> handleExpiredJwt(WebRequest request) {
 
-    // Firma JWT non valida
-    @ExceptionHandler(SignatureException.class)
-    public ResponseEntity<String> handleInvalidJwt(SignatureException ex) {
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("JWT token non valido");
+        HttpStatus status = HttpStatus.UNAUTHORIZED;
+        
+        ErrorResponse errorResponse = new ErrorResponse(
+        		status.value(),
+        		status.getReasonPhrase(),
+        		"Token JWT non valido o scaduto",
+        		getPath(request)
+        		);
+        
+        return ResponseEntity.status(status).body(errorResponse);
     }
-
+    
     // Errori logici
     @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<String> handleIllegalArgument(IllegalArgumentException ex) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ex.getMessage());
+    public ResponseEntity<ErrorResponse> handleIllegalArgument(IllegalArgumentException ex, WebRequest request) {
+
+        HttpStatus status = HttpStatus.BAD_REQUEST;
+        
+        ErrorResponse errorResponse = new ErrorResponse(
+        		status.value(),
+        		status.getReasonPhrase(),
+        		ex.getMessage(),
+        		getPath(request)
+        		);
+        
+        return ResponseEntity.status(status).body(errorResponse);
     }
 
     // Violazione della sicurezza
     @ExceptionHandler(SecurityException.class)
-    public ResponseEntity<String> handleSecurityException(SecurityException ex) {
-        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ex.getMessage());
+    public ResponseEntity<ErrorResponse> handleSecurityException(SecurityException ex, WebRequest request) {
+
+        HttpStatus status = HttpStatus.FORBIDDEN;
+        
+        ErrorResponse errorResponse = new ErrorResponse(
+        		status.value(),
+        		status.getReasonPhrase(),
+        		ex.getMessage(),
+        		getPath(request)
+        		);
+        
+        return ResponseEntity.status(status).body(errorResponse);
     }
 
     // Vincoli DB (email e username unici)
     @ExceptionHandler({SQLIntegrityConstraintViolationException.class, DataIntegrityViolationException.class})
-    public ResponseEntity<String> handleConstraintViolation(SQLIntegrityConstraintViolationException ex) {
-        return ResponseEntity.status(HttpStatus.CONFLICT).body("Esiste già un utente registrato con questo username o email");
+    public ResponseEntity<ErrorResponse> handleConstraintViolation(WebRequest request) {
+
+        HttpStatus status = HttpStatus.CONFLICT;
+        
+        ErrorResponse errorResponse = new ErrorResponse(
+        		status.value(),
+        		status.getReasonPhrase(),
+        		"Esiste già un utente registrato con questo username o email",
+        		getPath(request)
+        		);
+        
+        return ResponseEntity.status(status).body(errorResponse);
     }
 
     // Eccezione generica
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<String> handleGenericException(Exception ex) {
+    public ResponseEntity<ErrorResponse> handleGenericException(Exception ex, WebRequest request) {
         ex.printStackTrace(); // utile per debug locale
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Si è verificato un errore imprevisto");
-    }
 
+        HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
+        
+        ErrorResponse errorResponse = new ErrorResponse(
+        		status.value(),
+        		status.getReasonPhrase(),
+        		"Si è verificato un errore imprevisto",
+        		getPath(request)
+        		);
+        
+        return ResponseEntity.status(status).body(errorResponse);
+    }
+    
+    // metodo per ottenere il path da una webRequest
+    private String getPath(WebRequest request) {
+        if (request instanceof ServletWebRequest) {
+            return ((ServletWebRequest) request).getRequest().getRequestURI();
+        }
+        return "unknown";
+    }
 }
