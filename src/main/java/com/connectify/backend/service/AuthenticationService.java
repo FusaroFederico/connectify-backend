@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -49,6 +50,13 @@ public class AuthenticationService {
 		user.setEmail(request.getEmail());
 		user.setPassword(passwordEncoder.encode(request.getPassword()));
 		userService.saveNewUser(user);
+	}
+	
+	// metodo per recuperare l'utente autenticato
+	public User getAuthenticatedUser() {
+		// ottiene l'username dell'utente autenticato dal contesto di sicurezza
+		String username = SecurityContextHolder.getContext().getAuthentication().getName();
+		return userService.getByUsername(username);
 	}
 
 }

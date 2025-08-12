@@ -4,6 +4,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
 import com.connectify.backend.entity.Role;
@@ -29,6 +30,12 @@ public class UserService {
     	user.setRoles(roles);
     	
     	return userRepo.save(user);
+    }
+    
+    // Recupera l'utente con username specifico
+    public User getByUsername(String username) {
+    	return userRepo.findByUsername(username)
+				.orElseThrow(() -> new UsernameNotFoundException("Utente non trovato"));
     }
 
 }
