@@ -11,11 +11,13 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.security.SignatureException;
@@ -135,6 +137,54 @@ public class GlobalExceptionHandler {
         		status.value(),
         		status.getReasonPhrase(),
         		"Esiste già un utente registrato con questo username o email",
+        		getPath(request)
+        		);
+        
+        return ResponseEntity.status(status).body(errorResponse);
+    }
+    
+    // Risorsa non trovata
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNoResourceFoundException(WebRequest request) {
+        
+        HttpStatus status = HttpStatus.NOT_FOUND;
+        
+        ErrorResponse errorResponse = new ErrorResponse(
+        		status.value(),
+        		status.getReasonPhrase(),
+        		"La risorsa richiesta non è stata trovata. Verificare che l'URL sia corretto",
+        		getPath(request)
+        		);
+        
+        return ResponseEntity.status(status).body(errorResponse);
+    }
+    
+    // L'endpoint non supporta il metodo della richiesta Http
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleRequestMethodNotSupported(WebRequest request) {
+        
+        HttpStatus status = HttpStatus.METHOD_NOT_ALLOWED;
+        
+        ErrorResponse errorResponse = new ErrorResponse(
+        		status.value(),
+        		status.getReasonPhrase(),
+        		"Il metodo HTTP utilizzato non è supportato per questa risorsa",
+        		getPath(request)
+        		);
+        
+        return ResponseEntity.status(status).body(errorResponse);
+    }
+    
+    // Post non trovato
+    @ExceptionHandler(PostNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handlePostNotFound(WebRequest request) {
+        
+        HttpStatus status = HttpStatus.NOT_FOUND;
+        
+        ErrorResponse errorResponse = new ErrorResponse(
+        		status.value(),
+        		status.getReasonPhrase(),
+        		"Post non trovato",
         		getPath(request)
         		);
         
